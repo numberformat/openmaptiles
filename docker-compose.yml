@@ -27,6 +27,7 @@ services:
       POSTGRES_USER: ${PGUSER:-openmaptiles}
       POSTGRES_PASSWORD: ${PGPASSWORD:-openmaptiles}
       PGPORT: ${PGPORT:-5432}
+      POSTGRES_EXTRA_CONFIG: "shared_buffers = 4GB,work_mem = 512MB,maintenance_work_mem=4GB,effective_cache_size=16GB,fsync=off,synchronous_commit=off,full_page_writes=off"
 
   import-data:
     image: "openmaptiles/import-data:${TOOLS_VERSION}"

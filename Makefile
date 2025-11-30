@@ -144,6 +144,8 @@ endif
 
 # If set, this file will be downloaded in download-osm and imported in the import-osm targets
 PBF_FILE ?= data/$(area).osm.pbf
+CHECK_PBF_AGE_SCRIPT := scripts/check_pbf_age.sh
+PBF_MAX_AGE_DAYS ?= 30
 
 # For download-osm, allow URL parameter to download file from a given URL. Area param must still be provided.
 DOWNLOAD_AREA := $(or $(url), $(area))
@@ -398,11 +400,28 @@ else
 		$(newline)   See example    https://github.com/openmaptiles/openmaptiles-tools/blob/v5.2/bin/config/repl_config.json \
 		$(newline))
   else
-	@echo "Data files $(PBF_FILE) and replication config $(IMPOSM_CONFIG_FILE) already exists, skipping the download."
+	@if $(CHECK_PBF_AGE_SCRIPT) "$(PBF_FILE)" "$(PBF_MAX_AGE_DAYS)"; then \
+		echo "Cached extract older than $(PBF_MAX_AGE_DAYS) days; downloading $(DOWNLOAD_AREA) again."; \
+		rm -f "$(PBF_FILE)"; \
+		$(DOCKER_COMPOSE) run $(DC_OPTS) openmaptiles-tools download-osm $(OSM_SERVER) "$(DOWNLOAD_AREA)" \
+			--imposm-cfg "$(IMPOSM_CONFIG_FILE)" \
+			--bbox "$(AREA_BBOX_FILE)" \
+			--output "$(PBF_FILE)"; \
+	else \
+		echo "Data files $(PBF_FILE) and replication config $(IMPOSM_CONFIG_FILE) already exists, skipping the download."; \
+	fi
   endif
  else
-	@echo "Data files $(PBF_FILE) already exists, skipping the download."
- endif
+	@if $(CHECK_PBF_AGE_SCRIPT) "$(PBF_FILE)" "$(PBF_MAX_AGE_DAYS)"; then \
+		echo "Cached extract older than $(PBF_MAX_AGE_DAYS) days; downloading $(DOWNLOAD_AREA) again."; \
+		rm -f "$(PBF_FILE)"; \
+		$(DOCKER_COMPOSE) run $(DC_OPTS) openmaptiles-tools download-osm $(OSM_SERVER) "$(DOWNLOAD_AREA)" \
+			--bbox "$(AREA_BBOX_FILE)" \
+			--output "$(PBF_FILE)"; \
+	else \
+		echo "Data files $(PBF_FILE) already exists, skipping the download."; \
+	fi
+  endif
 endif
 
 .PHONY: generate-bbox-file

@@ -1,0 +1,44 @@
+name: Sync Fork With Upstream (Reapply Local Commits)
+
+on:
+  schedule:
+    - cron: "0 2 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout master
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: master
+
+      - name: Add upstream
+        run: |
+          git remote add upstream https://github.com/openmaptiles/openmaptiles.git || true
+          git fetch upstream
+
+      - name: Check for upstream changes
+        id: changes
+        run: |
+          git diff --quiet upstream/master master || echo "changed=true" >> $GITHUB_OUTPUT
+
+      - name: Reset master to upstream and reapply local commits
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@github.com"
+
+          # Rebase your local commits (commits unique to master) onto upstream/master
+          # This preserves your changes and puts upstream commits underneath them.
+          git rebase upstream/master
+
+      - name: Force-push updated master
+        if: steps.changes.outputs.changed == 'true'
+        run: git push origin master --force
